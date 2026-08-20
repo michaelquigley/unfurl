@@ -79,10 +79,12 @@ func (opts *rootOptions) runRoot(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("open %s: %w", args[0], err)
 	}
-	defer in.Close()
-
 	if err := unfurl.Unfurl(in, opts.stdout); err != nil {
+		_ = in.Close()
 		return fmt.Errorf("unfurl %s: %w", args[0], err)
+	}
+	if err := in.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", args[0], err)
 	}
 	return nil
 }

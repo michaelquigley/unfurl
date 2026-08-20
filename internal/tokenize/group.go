@@ -344,7 +344,7 @@ func consumeParagraph(lines []Line, start int) (int, Block) {
 			break
 		}
 		if len(paragraph) > 0 {
-			if line.SetextCandidate && sameContainerPrefix(paragraph[len(paragraph)-1], line) && !(line.ListMarker.Valid && line.ListMarker.Empty) {
+			if line.SetextCandidate && sameContainerPrefix(paragraph[len(paragraph)-1], line) && (!line.ListMarker.Valid || !line.ListMarker.Empty) {
 				headingLines := append(append([]Line(nil), paragraph...), line)
 				return i + 1, block(BlockSetextHeading, headingLines)
 			}

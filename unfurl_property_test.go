@@ -267,14 +267,18 @@ func nodeAttrs(node gast.Node, source []byte) []string {
 	case *gast.FencedCodeBlock:
 		attrs = append(attrs,
 			fmt.Sprintf("info=%q", fencedInfo(n, source)),
-			fmt.Sprintf("text=%q", n.Text(source)),
+			fmt.Sprintf("text=%q", n.Lines().Value(source)),
 		)
 	case *gast.CodeBlock:
-		attrs = append(attrs, fmt.Sprintf("text=%q", n.Text(source)))
+		attrs = append(attrs, fmt.Sprintf("text=%q", n.Lines().Value(source)))
 	case *gast.HTMLBlock:
+		htmlText := n.Lines().Value(source)
+		if n.HasClosure() {
+			htmlText = append(htmlText, n.ClosureLine.Value(source)...)
+		}
 		attrs = append(attrs,
 			fmt.Sprintf("type=%d", n.HTMLBlockType),
-			fmt.Sprintf("text=%q", n.Text(source)),
+			fmt.Sprintf("text=%q", htmlText),
 		)
 	case *gast.LinkReferenceDefinition:
 		attrs = append(attrs,
@@ -294,9 +298,19 @@ func nodeAttrs(node gast.Node, source []byte) []string {
 			fmt.Sprintf("label=%q", n.Label(source)),
 		)
 	case *gast.RawHTML:
-		attrs = append(attrs, fmt.Sprintf("text=%q", n.Text(source)))
+		attrs = append(attrs, fmt.Sprintf("text=%q", n.Segments.Value(source)))
 	case *gast.CodeSpan:
-		attrs = append(attrs, fmt.Sprintf("text=%q", n.Text(source)))
+		// The deprecated (*gast.BaseNode).Text walk, on the modern Text API:
+		// concatenated child text plus a newline after each soft-break child.
+		var spanText []byte
+		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+			t := c.(*gast.Text)
+			spanText = append(spanText, t.Value(source)...)
+			if t.SoftLineBreak() {
+				spanText = append(spanText, '\n')
+			}
+		}
+		attrs = append(attrs, fmt.Sprintf("text=%q", spanText))
 	case *gast.Emphasis:
 		attrs = append(attrs, fmt.Sprintf("level=%d", n.Level))
 	case *east.Table:
@@ -318,7 +332,7 @@ func fencedInfo(n *gast.FencedCodeBlock, source []byte) []byte {
 	if n.Info == nil {
 		return nil
 	}
-	return n.Info.Text(source)
+	return n.Info.Value(source)
 }
 
 func linkAttrs(_ *gast.BaseInline, destination []byte, title []byte, ref *gast.ReferenceLink) []string {
