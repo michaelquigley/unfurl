@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go-version: ['1.26']
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - run: go test -v -race -coverprofile=coverage.out ./...
+
+      - run: go build -o unfurl ./cmd/unfurl
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unfurl-linux-amd64
+          path: unfurl
+
+      - uses: codecov/codecov-action@v5
+        with:
+          files: coverage.out
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest

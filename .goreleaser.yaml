@@ -1,0 +1,37 @@
+version: 2
+
+project_name: unfurl
+
+builds:
+  - main: ./cmd/unfurl
+    binary: unfurl
+    # unfurl is a pure text transform with no platform-specific syscalls, so
+    # (unlike sexton, a Unix daemon) it builds on every major platform.
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^ci:'
+      - Merge pull request
+      - Merge branch
+
+release:
+  github:
+    owner: michaelquigley
+    name: unfurl
+  draft: false
+  prerelease: auto
