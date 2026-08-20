@@ -30,6 +30,7 @@ Pre-1.0. Feature-complete; the runtime transform and property-test safety net ar
 - **Hand-rolled tokenizer for the transform, goldmark in tests only.** The split is deliberate: line-oriented problem, line-oriented transform, with the AST-equivalence property test as the safety net. If the property test starts failing on real grimoire content with more than ~3 nontrivial classification bugs, escalate to discuss switching to goldmark before accumulating fixes.
 - **Hard-break markers are exact bytes.** Three trailing spaces in → three trailing spaces out. Never normalize a trailing-space run down to two.
 - **README's "Out of scope" section is binding.** No re-wrapping at a target column, no formatting normalization (bullets, emphasis, headings, table padding), no linting, no recursive mode, no editor plugins, no configuration files. Out of scope means out of scope; resist the urge to add a flag.
+- **Changelog.** `CHANGELOG.md` follows the in-house convention: newest-first releases, prose entries each led by one of `FEATURE`/`CHANGE`/`FIX`, and an `## Unreleased` slot at the top that agents write into — the bump is chosen from what accumulated at release time. The full spec is the grimoire's `software/conventions/changelog-convention.md`.
 
 ## For implementation agents
 
@@ -42,3 +43,9 @@ When in doubt about whether to normalize something, don't. The byte-fidelity con
 This is `unfurl`, part of Michael Quigley's broader software practice. Related projects (`lore`, `archive`, `frame`, `mercurius`, etc.) live as siblings in `~/Repos/q/products/`. The grimoire at `~/Repos/q/writing/grimoire` is the canonical home for design and orientation docs that have demonstrated cross-project relevance; for unfurl specifically, the in-repo `docs/` directory is authoritative.
 
 If you've been assigned a specific role (design / planning / implementation), read the grimoire's `practice/creative/agent-roles.md` for role-specific orientation.
+
+## Roadmap
+
+This repo's roadmap lives in `docs/future/roadmap/` — one frontmatter-markdown item per file, per the roadmap convention in the grimoire (software/conventions/roadmap-convention.md). You may add items freely: write the file directly with required `title`, `state: inbox`, and `created:` (today, YYYY-MM-DD), optional `tags`/`source`/`log`, and a body that is a small, clear prompt -- the problem or solution to execute, not documentation of it; trust the code and the day's journal entry for what's discoverable, and point a `log:` stamp at the specific journal entry when a card leans on hard-won context. Everything above the first `##` heading is the prompt; supporting material that isn't the prompt goes in named sections below it (`## why` for justification, `## background` for a longer description), which are conventional, never required, and never validated. The filename is the slug of the title (lowercase ASCII, hyphens; discard every other character); never overwrite an existing file. Read sibling items for the shape.
+
+Hard rules: never touch `order.yaml` (priority is the operator's judgment, set at triage); never commit roadmap changes unless directed — the uncommitted diff is the review queue; never delete items; edits change only the lines that express them. Label the kind from the house set when one fits: defect, documentation, enhancement, epic, feature, story; add `spike` alongside it when the work carries unknowns that need discovery.

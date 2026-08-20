@@ -96,16 +96,26 @@ func rewriteInPlace(path string) error {
 		return fmt.Errorf("%s is a directory", path)
 	}
 
-	src, err := os.ReadFile(path)
+	// Resolve symlinks so an in-place rewrite through a link rewrites the
+	// link's target and leaves the link itself untouched. The read path
+	// (os.ReadFile) already follows links, so -i writes where it read.
+	// For a regular file this just returns the path cleaned to an absolute
+	// form; the temp file still lands in the same directory as before.
+	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
+		return fmt.Errorf("resolve %s: %w", path, err)
+	}
+
+	src, err := os.ReadFile(real)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", real, err)
 	}
 	out, err := unfurl.UnfurlBytes(src)
 	if err != nil {
 		return fmt.Errorf("unfurl %s: %w", path, err)
 	}
-	if err := atomicWriteFile(path, out, info.Mode()); err != nil {
-		return fmt.Errorf("rewrite %s: %w", path, err)
+	if err := atomicWriteFile(real, out, info.Mode()); err != nil {
+		return fmt.Errorf("rewrite %s: %w", real, err)
 	}
 	return nil
 }

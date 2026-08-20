@@ -67,7 +67,7 @@ Dispatch:
 | --- | --- |
 | no args | read stdin, write stdout |
 | one file arg | read the file, write stdout |
-| one file arg + `-i` | rewrite the file atomically (temp file in the same directory, `os.Rename` over the original, mode preserved) |
+| one file arg + `-i` | rewrite the file atomically (temp file in the same directory, `os.Rename` over the original, mode preserved); if the file is a symlink, the link's target is rewritten in place and the link itself is preserved |
 | `-i` without a file arg | error |
 
 ## Library

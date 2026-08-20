@@ -190,6 +190,6 @@ Two operational properties fall out of the AST invariant:
 - **`internal/emit/emit_test.go`** — emit pass against assembled block sequences.
 - **`unfurl_test.go`** — public-API smoke tests, construct-preservation table (fenced code, indented code, GFM table, all seven HTML block types, YAML and TOML frontmatter, refdef collections), scenario tests, edge cases (empty, CRLF, BOM combinations, trailing-newline-absent, mixed tabs/spaces, unclosed fence).
 - **`unfurl_property_test.go`** — AST-equivalence property test and idempotence test over `testdata/property/`. Seed corpus: every scenario from `README.md`, several grimoire-style notes, and explicit fixtures for the silent-failure cases (paragraph-interruption matrix "no" rows, the comparator-tightness fixtures, GFM table edge cases).
-- **`cmd/unfurl/main_test.go`** — CLI integration: stdin path, file-arg path, in-place path (file rewritten, mode preserved), `-i` without file arg (error), missing file (wrapped error).
+- **`cmd/unfurl/main_test.go`** — CLI integration: stdin path, file-arg path, in-place path (file rewritten, mode preserved), in-place through a symlink (link preserved, target rewritten, mode preserved; symlink chains resolve fully; broken link fails at `stat`), `-i` without file arg (error), missing file (wrapped error).
 
 Run via `make test` — `go test ./... -count=1 && go vet ./...`.
