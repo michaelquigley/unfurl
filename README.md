@@ -159,7 +159,7 @@ The surgical scope is the whole virtue of the tool. The following are deliberate
 
 ```sh
 make test    # go test ./... -count=1 && go vet ./...
-make build   # go install ./cmd/unfurl
+make build   # go install ./...
 ```
 
 The runtime transform is hand-rolled (line classifier → block grouper → emit). Goldmark is a test-only dependency, used to verify an AST-equivalence property modulo soft-break normalization on every fixture in `testdata/property/`.
