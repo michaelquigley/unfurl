@@ -1,2 +1,4 @@
 evaluating:
   - in-place-mode-materializes-symlinks.md
+building:
+  - indented-blocks-inside-list-items-are-unwrapped.md
