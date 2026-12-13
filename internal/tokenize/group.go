@@ -234,25 +234,43 @@ func consumeList(lines []Line, start int) (int, []Block) {
 
 func consumeListItem(lines []Line, start int) (int, []Block) {
 	opener := lines[start]
-	contentColumn := columnAtOffset(opener.Text(), opener.ListMarker.ContentOffset)
+	contentColumn := opener.ListMarker.ContentColumn
 	inner := []Line{deriveLine(opener, opener.ListMarker.ContentOffset, false)}
-	canLazy := canLazyAfter(inner[0])
+	canLazy := itemCanLazyAfter(false, Line{}, inner[0])
 
+	afterBlank := false
 	i := start + 1
 	for i < len(lines) {
 		line := lines[i]
 		if line.Kind == LineBlank {
-			break
-		}
-		if line.Kind == LineListMarker && line.Indent <= opener.ListMarker.MarkerOffset {
-			break
+			// A blank ends the open paragraph, not the item: when the next
+			// nonblank line reaches the content column, the blanks and that
+			// block stay inside the item. Otherwise (including trailing blanks
+			// at EOF) the blanks belong to the enclosing grouper.
+			next := i
+			for next < len(lines) && lines[next].Kind == LineBlank {
+				next++
+			}
+			if !hasContent(inner) || next >= len(lines) || lines[next].Indent < contentColumn {
+				break
+			}
+			inner = append(inner, lines[i:next]...)
+			canLazy = false
+			afterBlank = true
+			i = next
+			continue
 		}
 		if line.Indent >= contentColumn {
-			innerLine := deriveLine(line, offsetForColumn(line.Text(), contentColumn), false)
+			innerLine := deriveLine(line, continuationCut(line, contentColumn, afterBlank), false)
+			canLazy = itemCanLazyAfter(canLazy, inner[len(inner)-1], innerLine)
 			inner = append(inner, innerLine)
-			canLazy = canLazyAfter(innerLine)
 			i++
 			continue
+		}
+		// Short of the content column, a list marker starts a new item or
+		// list and a thematic break ends the list; neither is lazy text.
+		if line.Kind == LineListMarker || line.Kind == LineHRule {
+			break
 		}
 		if canLazy && isLazyContinuationLine(line) {
 			innerLine := deriveLine(line, 0, true)
@@ -264,6 +282,46 @@ func consumeListItem(lines []Line, start int) (int, []Block) {
 		break
 	}
 	return i, groupLines(inner)
+}
+
+// continuationCut returns the byte offset where an item's continuation line
+// is cut at contentColumn. Normally a tab straddling the column is consumed
+// whole, which tab-nested outlines (`- a` / `\t- b`) depend on. After a
+// retained blank, a straddling tab on a line with code indentation (4+
+// columns past contentColumn) is kept instead, so the derived line still
+// classifies as indented code rather than joinable prose. Conversely, after
+// a retained blank, a fence opener whose source indentation is under 4
+// columns past contentColumn but whose remaining leading whitespace holds a
+// tab is cut at its first nonblank byte. Derived text expands that tab from
+// column 0 and would misread the opener as indented code, reflowing the
+// fence body; the source indent already says it is a fence. The stripped
+// whitespace stays in the prefix for emission. This stays local to item
+// continuation; it is not general tab-column tracking. Ending the item at a
+// straddling tab instead was rejected: it breaks an open fence.
+func continuationCut(line Line, contentColumn int, afterBlank bool) int {
+	text := line.Text()
+	cut := offsetForColumn(text, contentColumn)
+	if afterBlank && line.Indent-contentColumn < 4 {
+		_, first := leadingIndent(text)
+		if bytes.IndexByte(text[cut:first], '\t') >= 0 {
+			if _, ok := matchFence(text[first:]); ok {
+				return first
+			}
+		}
+	}
+	if afterBlank && line.Indent-contentColumn >= 4 && columnAtOffset(text, cut) > contentColumn {
+		return cut - 1
+	}
+	return cut
+}
+
+func hasContent(lines []Line) bool {
+	for _, line := range lines {
+		if line.Kind != LineBlank {
+			return true
+		}
+	}
+	return false
 }
 
 func deriveLine(line Line, prefixLen int, lazy bool) Line {
@@ -283,6 +341,44 @@ func deriveLine(line Line, prefixLen int, lazy bool) Line {
 		derived.SetextCandidate = false
 	}
 	return derived
+}
+
+// itemCanLazyAfter reports whether a list item still has an open paragraph
+// after line. While one is open, it stays open unless line closes it as a
+// setext heading or interrupts it. Both tests are the ones consumeParagraph
+// applies (closesSetextHeading, interruptsParagraph), so the item's lazy rule
+// and the paragraph grouper agree on every line kind. When they disagree, the
+// first pass joins a line into the paragraph but leaves the next one outside
+// the item, and a second pass joins it (for example a type-7 HTML tag
+// mid-paragraph).
+//
+// With no paragraph open, the question is whether line opens one. A quote or
+// list marker opens a container, not a paragraph, so the markers are stripped
+// down to the content line and that is judged instead: `> alpha` and
+// `2. text` open paragraphs that can take a lazy line, `2. # Heading` does
+// not. The recursive grouper then makes the real lazy decision with its own
+// rules. Indented code opens a code block, so outside indented code after it
+// must not be absorbed.
+func itemCanLazyAfter(open bool, prev Line, line Line) bool {
+	if open {
+		if closesSetextHeading(prev, line) {
+			return false
+		}
+		if !interruptsParagraph(line) {
+			return true
+		}
+	}
+	for line.Kind == LineBlockquote || line.Kind == LineListMarker {
+		offset := line.BlockquotePrefixLen
+		if line.Kind == LineListMarker {
+			offset = line.ListMarker.ContentOffset
+		}
+		line = deriveLine(line, offset, false)
+	}
+	if line.Kind == LineIndentedCode {
+		return false
+	}
+	return canLazyAfter(line)
 }
 
 func canLazyAfter(line Line) bool {
@@ -344,7 +440,7 @@ func consumeParagraph(lines []Line, start int) (int, Block) {
 			break
 		}
 		if len(paragraph) > 0 {
-			if line.SetextCandidate && sameContainerPrefix(paragraph[len(paragraph)-1], line) && (!line.ListMarker.Valid || !line.ListMarker.Empty) {
+			if closesSetextHeading(paragraph[len(paragraph)-1], line) {
 				headingLines := append(append([]Line(nil), paragraph...), line)
 				return i + 1, block(BlockSetextHeading, headingLines)
 			}
@@ -362,6 +458,13 @@ func consumeParagraph(lines []Line, start int) (int, Block) {
 		paragraph = append(paragraph, line)
 	}
 	return start + len(paragraph), block(BlockParagraph, paragraph)
+}
+
+// closesSetextHeading reports whether line underlines the paragraph ending in
+// prev. consumeParagraph and the list-item lazy rule share it so they agree on
+// when a paragraph is still open.
+func closesSetextHeading(prev Line, line Line) bool {
+	return line.SetextCandidate && sameContainerPrefix(prev, line) && (!line.ListMarker.Valid || !line.ListMarker.Empty)
 }
 
 func sameContainerPrefix(a Line, b Line) bool {

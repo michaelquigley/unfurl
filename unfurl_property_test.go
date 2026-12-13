@@ -103,6 +103,23 @@ func propertyFixtures(t *testing.T) []propertyFixture {
 		propertyFixture{name: "byte-bom-heading", src: append([]byte{0xEF, 0xBB, 0xBF}, []byte("# title\n\nbody wraps\nagain\n")...)},
 		propertyFixture{name: "byte-crlf", src: []byte("alpha\r\nbeta\r\n\r\n- one\r\n  two\r\n")},
 		propertyFixture{name: "byte-no-trailing-newline", src: []byte("alpha\nbeta")},
+		propertyFixture{name: "list-item-code-then-outside-code", src: []byte("100. Item\n\n         code\n    outside code\n    more code\n")},
+		propertyFixture{name: "list-item-marker-short-of-content-column", src: []byte("2. Item\n\n   second\n   paragraph\n  3) text\n")},
+		propertyFixture{name: "list-item-setext-then-outside-code", src: []byte("100. Item\n\n     Heading\n     =======\n    outside code\n    more code\n")},
+		propertyFixture{name: "list-item-tab-wide-padding", src: []byte("-\t\tcode\n\n\t\tmore\n\t\tlines\n")},
+		propertyFixture{name: "list-item-tab-wide-padding-multi-digit", src: []byte("100.\t  code\n\n    more\n    lines\n")},
+		propertyFixture{name: "list-item-tab-space-wide-padding", src: []byte("-\t  code\n\n      more\n      lines\n")},
+		propertyFixture{name: "list-item-tab-straddles-content-column", src: []byte("- Intro\n\n\t  code\n\t  more\n")},
+		propertyFixture{name: "list-item-tab-indented-fence-wide", src: []byte("100. Intro\n\n     \t~~~\n     a\n     b\n     ~~~\n")},
+		propertyFixture{name: "list-item-tab-indented-fence-bullet", src: []byte("- Intro\n\n  \t~~~\n  a\n  b\n  ~~~\n")},
+		propertyFixture{name: "list-item-tab-inside-fence", src: []byte("- Intro\n\n  ~~~\n\tcode\n  more\n  lines\n  ~~~\n")},
+		propertyFixture{name: "list-item-tab-nested-outline", src: []byte("- parent\n\t- child\n\t\t- grandchild\n\t- sibling\n")},
+		propertyFixture{name: "list-item-quote-lazy", src: []byte("- Intro\n\n  > alpha\nbeta\n")},
+		propertyFixture{name: "list-item-nested-heading-then-outside-code", src: []byte("100. Intro\n\n     2. # Heading\n    a\n    b\n")},
+		propertyFixture{name: "list-item-nested-item-lazy", src: []byte("- a\n\n  - b\nlazy\n")},
+		propertyFixture{name: "list-item-type-seven-html-lazy", src: []byte("- Intro\n\n  first\n  <span>\nlast\n")},
+		propertyFixture{name: "list-item-thematic-break-short-of-content-column", src: []byte("1. intro\n\n   second\n   paragraph\n---\noutside\nprose\n")},
+		propertyFixture{name: "list-item-wide-padding", src: []byte("1.     wide padding\n\n       second\n       paragraph\n2.     next\n")},
 	)
 	sort.Slice(fixtures, func(i, j int) bool {
 		return fixtures[i].name < fixtures[j].name

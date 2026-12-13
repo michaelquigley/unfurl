@@ -270,3 +270,176 @@ func TestByteFidelityEdgeCases(t *testing.T) {
 		})
 	}
 }
+
+func TestListItemContinuationFixturesUnchanged(t *testing.T) {
+	for _, path := range []string{
+		"testdata/property/list-item-table.md",
+		"testdata/property/list-item-continuation-paragraph.md",
+	} {
+		t.Run(path, func(t *testing.T) {
+			src := readFixture(t, path)
+			got, err := UnfurlBytes(src)
+			if err != nil {
+				t.Fatalf("UnfurlBytes returned error: %v", err)
+			}
+			if !bytes.Equal(got, src) {
+				t.Fatalf("list-item continuation changed:\nwant %q\n got %q", src, got)
+			}
+		})
+	}
+}
+
+func TestListItemContinuationBlocks(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{
+			name: "wrapped second paragraph joins only its soft break",
+			src:  "2. Choose the provider.\n\n   In hosted mode every request\n   uses a prefix.\n3. Send the request.\n",
+			want: "2. Choose the provider.\n\n   In hosted mode every request uses a prefix.\n3. Send the request.\n",
+		},
+		{
+			name: "crlf without final newline",
+			src:  "1. intro\r\n\r\n   wrapped second\r\n   paragraph\r\n2. next",
+			want: "1. intro\r\n\r\n   wrapped second paragraph\r\n2. next",
+		},
+		{
+			name: "second paragraph with lazy continuation and three-space hard break",
+			src:  "1. intro\n\n   alpha\nbeta   \n   gamma\n   delta\n2. next\n",
+			want: "1. intro\n\n   alpha beta   \n   gamma delta\n2. next\n",
+		},
+		{
+			name: "marker short of content column starts a separate list",
+			src:  "2. Item\n\n   second\n   paragraph\n  3) text\n",
+			want: "2. Item\n\n   second paragraph\n  3) text\n",
+		},
+		{
+			name: "marker at content column joins the paragraph",
+			src:  "2. Item\n\n   second\n   paragraph\n   3) text\n",
+			want: "2. Item\n\n   second paragraph 3) text\n",
+		},
+		{
+			name: "unindented thematic break ends the item",
+			src:  "1. intro\n\n   second\n   paragraph\n---\noutside\nprose\n",
+			want: "1. intro\n\n   second paragraph\n---\noutside prose\n",
+		},
+		{
+			name: "unindented thematic break after the opener ends the item",
+			src:  "- alpha\n---\n",
+			want: "- alpha\n---\n",
+		},
+		{
+			name: "outside code after item setext heading stays separate",
+			src:  "100. Item\n\n     Heading\n     =======\n    outside code\n    more code\n",
+			want: "100. Item\n\n     Heading\n     =======\n    outside code\n    more code\n",
+		},
+		{
+			name: "outside code after item code block stays separate",
+			src:  "100. Item\n\n         code\n    outside code\n    more code\n",
+			want: "100. Item\n\n         code\n    outside code\n    more code\n",
+		},
+		{
+			name: "outside prose after item code block still joins",
+			src:  "- Item\n\n      code\noutside\nprose\n",
+			want: "- Item\n\n      code\noutside prose\n",
+		},
+		{
+			name: "wide marker padding keeps item code lines separate",
+			src:  "1.     wide padding\n\n       second\n       paragraph\n2.     next\n",
+			want: "1.     wide padding\n\n       second\n       paragraph\n2.     next\n",
+		},
+		{
+			name: "outside prose after wide-padded item code does not join it",
+			src:  "1.     wide padding\nlazy\n",
+			want: "1.     wide padding\nlazy\n",
+		},
+		{
+			name: "tab-led wide marker padding keeps item code lines separate",
+			src:  "-\t\tcode\n\n\t\tmore\n\t\tlines\n",
+			want: "-\t\tcode\n\n\t\tmore\n\t\tlines\n",
+		},
+		{
+			name: "tab then spaces wide marker padding keeps item code lines separate",
+			src:  "-\t  code\n\n      more\n      lines\n",
+			want: "-\t  code\n\n      more\n      lines\n",
+		},
+		{
+			name: "tab-led wide padding leaves outside code at the marker column alone",
+			src:  "100.\t  code\n\n    more\n    lines\n",
+			want: "100.\t  code\n\n    more\n    lines\n",
+		},
+		{
+			name: "tab straddling the content column keeps item code lines separate",
+			src:  "- Intro\n\n\t  code\n\t  more\n",
+			want: "- Intro\n\n\t  code\n\t  more\n",
+		},
+		{
+			name: "tab-indented fence after a blank in a wide item keeps its body",
+			src:  "100. Intro\n\n     \t~~~\n     a\n     b\n     ~~~\n",
+			want: "100. Intro\n\n     \t~~~\n     a\n     b\n     ~~~\n",
+		},
+		{
+			name: "tab-indented fence after a blank in a bullet item keeps its body",
+			src:  "- Intro\n\n  \t~~~\n  a\n  b\n  ~~~\n",
+			want: "- Intro\n\n  \t~~~\n  a\n  b\n  ~~~\n",
+		},
+		{
+			name: "tab inside an item fence does not end the fence",
+			src:  "- Intro\n\n  ~~~\n\tcode\n  more\n  lines\n  ~~~\n",
+			want: "- Intro\n\n  ~~~\n\tcode\n  more\n  lines\n  ~~~\n",
+		},
+		{
+			name: "tab-nested outline without blanks keeps its items",
+			src:  "- parent\n\t- child\n\t\t- grandchild\n\t- sibling\n",
+			want: "- parent\n\t- child\n\t\t- grandchild\n\t- sibling\n",
+		},
+		{
+			name: "tab-indented prose after a blank still joins",
+			src:  "- a\n\n\tb\n\tc\n- d\n",
+			want: "- a\n\n\tb c\n- d\n",
+		},
+		{
+			name: "quote after a blank in an item keeps its lazy continuation",
+			src:  "- Intro\n\n  > alpha\nbeta\n",
+			want: "- Intro\n\n  > alpha beta\n",
+		},
+		{
+			name: "quote in an item opener paragraph keeps its lazy continuation",
+			src:  "- Intro\n  > alpha\nbeta\n",
+			want: "- Intro\n  > alpha beta\n",
+		},
+		{
+			name: "outside code after a nested heading item stays separate",
+			src:  "100. Intro\n\n     2. # Heading\n    a\n    b\n",
+			want: "100. Intro\n\n     2. # Heading\n    a\n    b\n",
+		},
+		{
+			name: "nested item after a blank keeps its lazy continuation",
+			src:  "- a\n\n  - b\nlazy\n",
+			want: "- a\n\n  - b lazy\n",
+		},
+		{
+			name: "type-7 html mid-paragraph keeps lazy continuation open",
+			src:  "- Intro\n\n  first\n  <span>\nlast\n",
+			want: "- Intro\n\n  first <span> last\n",
+		},
+		{
+			name: "type-7 html in the opener paragraph keeps lazy continuation open",
+			src:  "- first\n  <span>\nlast\n",
+			want: "- first <span> last\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := UnfurlBytes([]byte(tt.src))
+			if err != nil {
+				t.Fatalf("UnfurlBytes returned error: %v", err)
+			}
+			if string(got) != tt.want {
+				t.Fatalf("output mismatch:\nwant %q\n got %q", tt.want, string(got))
+			}
+		})
+	}
+}

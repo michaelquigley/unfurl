@@ -420,19 +420,20 @@ func matchListMarker(text []byte) (ListMarker, bool) {
 }
 
 func buildBulletMarker(text []byte, offset int, markerEnd int) ListMarker {
-	contentOffset := consumeMarkerPadding(text, markerEnd)
+	contentOffset, contentColumn := consumeMarkerPadding(text, markerEnd)
 	return ListMarker{
 		Valid:         true,
 		Bullet:        text[offset],
 		MarkerOffset:  offset,
 		MarkerWidth:   markerEnd - offset,
 		ContentOffset: contentOffset,
+		ContentColumn: contentColumn,
 		Empty:         isBlank(text[contentOffset:]),
 	}
 }
 
 func buildOrderedMarker(text []byte, offset int, markerEnd int, delimiter byte, start int) ListMarker {
-	contentOffset := consumeMarkerPadding(text, markerEnd)
+	contentOffset, contentColumn := consumeMarkerPadding(text, markerEnd)
 	return ListMarker{
 		Valid:         true,
 		Ordered:       true,
@@ -441,16 +442,34 @@ func buildOrderedMarker(text []byte, offset int, markerEnd int, delimiter byte, 
 		MarkerOffset:  offset,
 		MarkerWidth:   markerEnd - offset,
 		ContentOffset: contentOffset,
+		ContentColumn: contentColumn,
 		Empty:         isBlank(text[contentOffset:]),
 	}
 }
 
-func consumeMarkerPadding(text []byte, markerEnd int) int {
+// consumeMarkerPadding is the one authority for where a list item's content
+// starts: the byte offset that cuts the opener's text, and the logical column
+// that continuation lines must reach. They agree except when tab-led padding
+// would need a tab split.
+func consumeMarkerPadding(text []byte, markerEnd int) (int, int) {
 	offset := markerEnd
 	for offset < len(text) && (text[offset] == ' ' || text[offset] == '\t') {
 		offset++
 	}
-	return offset
+	// CommonMark: five or more columns of padding before nonblank content
+	// means the content starts one column past the marker and opens with
+	// indented code. A byte offset cannot split a leading tab, so tab-led
+	// padding cuts at the marker end (the derived opener keeps the tab and
+	// still reads as code) while the column stays CommonMark's exact one.
+	markerEndColumn := columnAtOffset(text, markerEnd)
+	if offset < len(text) && !isBlank(text[offset:]) &&
+		columnAtOffset(text, offset)-markerEndColumn >= 5 {
+		if text[markerEnd] == '\t' {
+			return markerEnd, markerEndColumn + 1
+		}
+		return markerEnd + 1, markerEndColumn + 1
+	}
+	return offset, columnAtOffset(text, offset)
 }
 
 func matchTableDelimiter(text []byte) (TableDelimiter, bool) {

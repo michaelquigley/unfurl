@@ -99,6 +99,7 @@ type ListMarker struct {
 	MarkerOffset  int
 	MarkerWidth   int
 	ContentOffset int
+	ContentColumn int
 	Empty         bool
 }
 

@@ -465,3 +465,37 @@ func (r errorReader) Read(p []byte) (int, error) {
 }
 
 var _ io.Reader = errorReader{}
+
+func TestTokenizeListMarkerContentOffsetAndColumn(t *testing.T) {
+	tests := []struct {
+		name       string
+		text       string
+		wantOffset int
+		wantColumn int
+	}{
+		{name: "single space", text: "- item\n", wantOffset: 2, wantColumn: 2},
+		{name: "four spaces of padding", text: "1.    item\n", wantOffset: 6, wantColumn: 6},
+		{name: "five spaces of padding opens indented code", text: "1.     code\n", wantOffset: 3, wantColumn: 3},
+		{name: "wide padding before blank stays whole", text: "-      \n", wantOffset: 7, wantColumn: 7},
+		{name: "narrow tab padding keeps whole run", text: "-\tcode\n", wantOffset: 2, wantColumn: 4},
+		{name: "tab then spaces under five columns keeps whole run", text: "1.\t  item\n", wantOffset: 5, wantColumn: 6},
+		{name: "tab-led wide padding cuts at marker end, column one past it", text: "-\t\tcode\n", wantOffset: 1, wantColumn: 2},
+		{name: "tab then spaces wide padding cuts at marker end", text: "-\t  code\n", wantOffset: 1, wantColumn: 2},
+		{name: "tab-led wide padding after a multi-digit marker", text: "100.\t  code\n", wantOffset: 4, wantColumn: 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc, err := TokenizeBytes([]byte(tt.text))
+			if err != nil {
+				t.Fatalf("TokenizeBytes returned error: %v", err)
+			}
+			marker := doc.Lines[0].ListMarker
+			if marker.ContentOffset != tt.wantOffset {
+				t.Fatalf("content offset mismatch: want %d got %d", tt.wantOffset, marker.ContentOffset)
+			}
+			if marker.ContentColumn != tt.wantColumn {
+				t.Fatalf("content column mismatch: want %d got %d", tt.wantColumn, marker.ContentColumn)
+			}
+		})
+	}
+}
